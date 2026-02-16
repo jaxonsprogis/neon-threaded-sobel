@@ -85,11 +85,17 @@ static cv::Mat to442_grayscale(cv::Mat * frame, int rows, int cols, int start_ro
         cv::Vec3b * src = frame->ptr<cv::Vec3b>(y);
         uchar* dst = gray.ptr<uchar>(y - start_row);
         for (int x = 0; x < cols - 16; x+= 16) {
+			//using 54 183 19 instead of 0.2126 0.7152 0.0722
+			//roughly 256x the value of the above to >> 8
+
 			//loads 16 bgr pixels at a time
 			// 3 vectors each holding 16, 8 bit values
 			// vld3q_u8 splits into 3
 			uint8x16x3_t bgr = vld3q_u8((uint8_t *)(src + x));
 
+
+			//need to split into lower and upper section due to arithmetic
+			// being done on 8 lanes at a time
 
 			//vmull_n_u8 = 8 unsigned 8 bit values multiplied by given value
 			//uint16x8_t = 8 lanes of 16 bit values
@@ -100,9 +106,9 @@ static cv::Mat to442_grayscale(cv::Mat * frame, int rows, int cols, int start_ro
 			uint16x8_t lowg = vmlal_n_u8(lowr,vget_low_u8(bgr.val[1]), 183);
 			uint16x8_t gray_low = vmlal_n_u8(lowg,vget_low_u8(bgr.val[0]),19);
 			
-			uint16x8_t highr = vmull_n_u8(vget_high_u8(bgr.val[2]), 54);
-			uint16x8_t g_high  = vmlal_n_u8(highr, vget_high_u8(bgr.val[1]), 183);
-			uint16x8_t gray_high = vmlal_n_u8(highg, vget_high_u8(bgr.val[0]), 19);
+			uint16x8_t highr = vmull_n_u8(vget_high_u8(bgr.val[2]), 54);  //r 
+			uint16x8_t g_high  = vmlal_n_u8(highr, vget_high_u8(bgr.val[1]), 183); //r + g
+			uint16x8_t gray_high = vmlal_n_u8(highg, vget_high_u8(bgr.val[0]), 19); // r + g + b
 
 			//shift right by 8 bits(LCM of previous decimals) and narrow to 8 bit from 16 bit 
 			uint8x8_t out_low  = vshrn_n_u16(gray_low, 8);
@@ -119,6 +125,7 @@ static cv::Mat to442_grayscale(cv::Mat * frame, int rows, int cols, int start_ro
 			uchar b = src[x][0];
 			uchar g = src[x][1];
 			uchar r = src[x][2];
+
 			dst[x] = (54*r + 183*g + 19*b) >> 8;  
 		}
     }
