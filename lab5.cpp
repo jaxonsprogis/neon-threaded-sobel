@@ -84,7 +84,8 @@ static cv::Mat to442_grayscale(cv::Mat * frame, int rows, int cols, int start_ro
     for (int y = start_row; y < (start_row + rows); y++) {
         cv::Vec3b * src = frame->ptr<cv::Vec3b>(y);
         uchar* dst = gray.ptr<uchar>(y - start_row);
-        for (int x = 0; x < cols - 16; x+= 16) {
+	int x;
+        for (x = 0; x < cols - 16; x+= 16) {
 			//using 54 183 19 instead of 0.2126 0.7152 0.0722
 			//roughly 256x the value of the above to >> 8
 
@@ -96,19 +97,21 @@ static cv::Mat to442_grayscale(cv::Mat * frame, int rows, int cols, int start_ro
 
 			//need to split into lower and upper section due to arithmetic
 			// being done on 8 lanes at a time
-
+			uint8x8_t vec54 = vdup_n_u8(54);
+			uint8x8_t vec183 = vdup_n_u8(183);
+			uint8x8_t vec19 = vdup_n_u8(19);
 			//vmull_n_u8 = 8 unsigned 8 bit values multiplied by given value
 			//uint16x8_t = 8 lanes of 16 bit values
 			//vget gets upper or lower 8 bytes
-			uint16x8_t lowr = vmull_n_u8(vget_low_u8(bgr.val[2], 54));
+			uint16x8_t lowr = vmull_u8(vget_low_u8(bgr.val[2]), vec54);
 			//vmlal_n_u8 = multiply values by constant then add to accumulator
 			//vmlal is used when accumulator (lowg) is larger than factors
-			uint16x8_t lowg = vmlal_n_u8(lowr,vget_low_u8(bgr.val[1]), 183);
-			uint16x8_t gray_low = vmlal_n_u8(lowg,vget_low_u8(bgr.val[0]),19);
+			uint16x8_t lowg = vmlal_u8(lowr,vget_low_u8(bgr.val[1]), vec183);
+			uint16x8_t gray_low = vmlal_u8(lowg,vget_low_u8(bgr.val[0]),vec19);
 			
-			uint16x8_t highr = vmull_n_u8(vget_high_u8(bgr.val[2]), 54);  //r 
-			uint16x8_t highg = vmlal_n_u8(highr, vget_high_u8(bgr.val[1]), 183); //r + g
-			uint16x8_t gray_high = vmlal_n_u8(highg, vget_high_u8(bgr.val[0]), 19); // r + g + b
+			uint16x8_t highr = vmull_u8(vget_high_u8(bgr.val[2]), vec54);  //r 
+			uint16x8_t highg = vmlal_u8(highr, vget_high_u8(bgr.val[1]), vec183); //r + g
+			uint16x8_t gray_high = vmlal_u8(highg, vget_high_u8(bgr.val[0]), vec19); // r + g + b
 
 			//shift right by 8 bits(LCM of previous decimals) and narrow to 8 bit from 16 bit 
 			uint8x8_t out_low = vshrn_n_u16(gray_low, 8);
