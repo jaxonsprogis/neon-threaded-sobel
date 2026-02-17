@@ -107,11 +107,11 @@ static cv::Mat to442_grayscale(cv::Mat * frame, int rows, int cols, int start_ro
 			uint16x8_t gray_low = vmlal_n_u8(lowg,vget_low_u8(bgr.val[0]),19);
 			
 			uint16x8_t highr = vmull_n_u8(vget_high_u8(bgr.val[2]), 54);  //r 
-			uint16x8_t g_high  = vmlal_n_u8(highr, vget_high_u8(bgr.val[1]), 183); //r + g
+			uint16x8_t highg = vmlal_n_u8(highr, vget_high_u8(bgr.val[1]), 183); //r + g
 			uint16x8_t gray_high = vmlal_n_u8(highg, vget_high_u8(bgr.val[0]), 19); // r + g + b
 
 			//shift right by 8 bits(LCM of previous decimals) and narrow to 8 bit from 16 bit 
-			uint8x8_t out_low  = vshrn_n_u16(gray_low, 8);
+			uint8x8_t out_low = vshrn_n_u16(gray_low, 8);
             uint8x8_t out_high = vshrn_n_u16(gray_high, 8);
 
 			//combine the two sets of 8 bytes into 16 lanes of 8 bit values
